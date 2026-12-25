@@ -471,6 +471,26 @@ export class AppUI {
   }
   // Ô chữ chứa 1 nút DOM (hoặc null)
   txtOf(n) { return (n?.nodeType === 1 ? n : n?.parentElement)?.closest?.('.txt') || null; }
+  // Con trỏ đứng sát mép ô chữ nhưng nằm ngoài ô (vd sau khi bàn phím xoá chữ đầu ngày):
+  // đưa vào hẳn trong ô, đúng vị trí đang thấy (đầu ô hoặc cuối ô), không nhảy đi chỗ khác. Trả về true nếu đã đưa.
+  snapToEdge() {
+    const sel = getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return false;
+    const n = sel.anchorNode, off = sel.anchorOffset;
+    if (this.txtOf(n)) return false;
+    const t = this.txtAt(n, off);
+    if (!t) return false;
+    const s0 = document.createRange(); s0.setStart(t, 0); s0.collapse(true);
+    const atStart = s0.comparePoint(n, off) <= 0;
+    const w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+    let tn = null;
+    if (atStart) tn = w.nextNode(); else while (w.nextNode()) tn = w.currentNode;
+    const r = document.createRange();
+    if (tn) r.setStart(tn, atStart ? (tn.nodeValue.startsWith(ZW) ? 1 : 0) : tn.nodeValue.length);
+    else { r.selectNodeContents(t); r.collapse(atStart); }
+    r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+    return true;
+  }
   // Như txtOf nhưng cho 1 điểm (node, offset): điểm nằm ngay sát mép ô chữ (vd giữa nhãn ngày và chữ) vẫn tính là trong ô.
   // Bàn phím bỏ dấu (MonKey, Gboard…) xoá chữ đầu ngày bằng 1 vùng bắt đầu đúng ở mép này.
   txtAt(n, off) {
@@ -492,7 +512,7 @@ export class AppUI {
   normalizeCaret() {
     const host = this.host, sel = getSelection();
     if (!host || !sel.rangeCount || !sel.isCollapsed || !host.contains(sel.anchorNode)) return;
-    if (this.txtOf(sel.anchorNode)) return;
+    if (this.txtOf(sel.anchorNode) || this.snapToEdge()) return;
     let ent = (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest('.ent');
     if (!ent && sel.anchorNode === host) ent = host.children[Math.min(sel.anchorOffset, host.children.length - 1)];
     const t = ent && this.ensureTxt(ent);
@@ -507,11 +527,13 @@ export class AppUI {
       ent.insertBefore(t, ent.querySelector('.acts'));
     }
     // chữ lọt ra ngoài ô (nằm thẳng trong dòng ngày) thì gom lại vào ô
+    const head = [];
     for (const n of [...ent.childNodes]) {
       if (n === t || n.nodeType === 1 && n.matches('.date,.dsep,.acts')) continue;
       if (n.nodeType === 3 && !n.nodeValue.length) { n.remove(); continue; }
-      t.appendChild(n);
+      if (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_PRECEDING) head.push(n); else t.appendChild(n);
     }
+    if (head.length) { if (t.firstChild?.nodeValue === ZW) t.firstChild.remove(); t.prepend(...head); }
     if (!t.textContent.length && !t.querySelector('br')) t.textContent = ZW;
     return t;
   }
@@ -644,7 +666,12 @@ export class AppUI {
       if (this.editing && t.classList.contains('ents')) {
         const sel = getSelection();
         const ent = sel.rangeCount && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement)?.closest('.ent');
-        if (ent && !this.txtOf(sel.anchorNode)) { const tx = this.ensureTxt(ent); this.caretInto(tx, 'end'); }
+        if (ent && !this.txtOf(sel.anchorNode) && !this.snapToEdge()) {
+          // chữ vừa gõ lọt ra ngoài ô: gom vào ô, con trỏ giữ đúng chỗ vừa gõ
+          const an = sel.anchorNode, ao = sel.anchorOffset, tx = this.ensureTxt(ent);
+          if (an.nodeType === 3 && tx.contains(an)) { const r = document.createRange(); r.setStart(an, Math.min(ao, an.length)); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); }
+          else this.caretInto(tx, 'end');
+        }
         else if (ent) { const tx = ent.querySelector('.txt'); if (tx && !tx.textContent.length && !tx.querySelector('br')) { tx.textContent = ZW; this.caretInto(tx); } }
         const txt = sel.rangeCount && this.txtOf(sel.anchorNode);
         if (txt) this.saveTxt(txt); // gõ tới đâu lưu + đồng bộ tới đó
@@ -727,12 +754,16 @@ export class AppUI {
         const ent = (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement).closest('.ent');
         if (!ent) return;
         const tx = this.ensureTxt(ent);
-        this.caretInto(tx, 'end');
+        // con trỏ đứng trước ô (vd bấm Home, đầu dòng có nhãn ngày) → gõ vào đầu ô; đứng sau → cuối ô
+        const s0 = document.createRange(); s0.setStart(tx, 0); s0.collapse(true);
+        this.caretInto(tx, s0.comparePoint(r.startContainer, r.startOffset) <= 0 ? 'start' : 'end');
         if (it === 'insertParagraph' || it === 'insertLineBreak') document.execCommand('insertLineBreak');
         else if (ev.data) document.execCommand('insertText', false, ev.data);
         return;
       }
       if (!a || a !== b || it === 'insertFromDrop' || it === 'deleteByDrag') { ev.preventDefault(); return; }
+      // con trỏ đứng ở mép ô (ngoài ô): đưa vào trong ô trước khi chữ được chèn, để chữ không lọt ra ngoài
+      if (sel.isCollapsed && it.startsWith('insert')) this.snapToEdge();
       if (it === 'insertParagraph') { ev.preventDefault(); document.execCommand('insertLineBreak'); return; }
       if (it.startsWith('delete')) {
         const [before, after] = this.textAround(a);
