@@ -134,7 +134,7 @@ input,textarea{font:inherit;color:inherit}
 @keyframes flash{0%,40%{background:var(--butter)}100%{background:transparent}}
 .ent.pop{animation:pop .5s var(--spring)}
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}}
-.date{font:400 18px/1 var(--hand);color:var(--date);background:var(--date-bg);padding:3px 8px 2px;border-radius:8px;margin-right:6px;cursor:pointer;display:inline-flex;align-items:center;transition:transform .25s var(--spring),background .2s;white-space:nowrap;user-select:none}
+.date{font:400 18px/1 var(--hand);color:var(--date);background:var(--date-bg);padding:3px 8px 2px;border-radius:8px;margin-right:0;cursor:pointer;display:inline-flex;align-items:center;transition:transform .25s var(--spring),background .2s;white-space:nowrap;user-select:none}
 .date:active{transform:scale(.92)}
 .ent.pos .date{color:var(--pos-ink);background:var(--pos)}
 .ent.neg .date{color:#fff;background:var(--neg)}
@@ -399,3 +399,6 @@ mark.blink{animation:mBlink .9s ease}
 .app:not(.wide) .pane.calp{order:-1}
 .app:not(.wide) .track{transform:translateX(-50%)}
 .app:not(.wide)[data-mode=cal] .track{transform:none}
+/* Khoảng cách nhãn ngày ↔ chữ là 1 dấu cách thật (không sửa được): bàn phím bỏ dấu (MonKey, Gboard…) nhận ra chữ đầu ngày,
+   không dính chữ của nhãn (vd "cn") vào chữ đang gõ */
+.dsep{display:inline-block;width:6px;overflow:hidden;white-space:pre;user-select:none;-webkit-user-select:none}

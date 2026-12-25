@@ -282,7 +282,7 @@ export class AppUI {
   }
   entHTML(k) {
     const e = store.get(k) || { text: '', mood: null };
-    return `<p class="${this.entCls(k)}" data-k="${k}"><span class="date" contenteditable="false" data-open="${k}" title="Gán tag màu">${label(k)}</span><span class="txt" spellcheck="false" data-k="${k}">${this.hl(e.text) || ZW}</span><span class="acts" contenteditable="false">${this.actsHTML(k)}</span></p>`;
+    return `<p class="${this.entCls(k)}" data-k="${k}"><span class="date" contenteditable="false" data-open="${k}" title="Gán tag màu">${label(k)}</span><span class="dsep" contenteditable="false">&nbsp;</span><span class="txt" spellcheck="false" data-k="${k}">${this.hl(e.text) || ZW}</span><span class="acts" contenteditable="false">${this.actsHTML(k)}</span></p>`;
   }
   entCls(k) {
     const e = store.get(k);
@@ -471,6 +471,23 @@ export class AppUI {
   }
   // Ô chữ chứa 1 nút DOM (hoặc null)
   txtOf(n) { return (n?.nodeType === 1 ? n : n?.parentElement)?.closest?.('.txt') || null; }
+  // Như txtOf nhưng cho 1 điểm (node, offset): điểm nằm ngay sát mép ô chữ (vd giữa nhãn ngày và chữ) vẫn tính là trong ô.
+  // Bàn phím bỏ dấu (MonKey, Gboard…) xoá chữ đầu ngày bằng 1 vùng bắt đầu đúng ở mép này.
+  txtAt(n, off) {
+    const t = this.txtOf(n);
+    if (t || !n) return t;
+    // cuối nhãn ngày / dấu cách sau nhãn = ngay đầu ô chữ
+    if (n.nodeType === 3) {
+      const sp = n.parentElement?.closest('.date,.dsep');
+      if (!sp || off < n.length) return null;
+      let x = sp.nextElementSibling;
+      if (x?.classList.contains('dsep')) x = x.nextElementSibling;
+      return x?.classList.contains('txt') ? x : null;
+    }
+    if (n.nodeType !== 1) return null;
+    const c = n.childNodes[off], p = n.childNodes[off - 1];
+    return c?.classList?.contains('txt') ? c : p?.classList?.contains('txt') ? p : null;
+  }
   // Con trỏ lọt ra ngoài ô chữ (vd đứng trước nhãn ngày) thì đưa về ô chữ của ngày đó
   normalizeCaret() {
     const host = this.host, sel = getSelection();
@@ -491,7 +508,7 @@ export class AppUI {
     }
     // chữ lọt ra ngoài ô (nằm thẳng trong dòng ngày) thì gom lại vào ô
     for (const n of [...ent.childNodes]) {
-      if (n === t || n.nodeType === 1 && n.matches('.date,.acts')) continue;
+      if (n === t || n.nodeType === 1 && n.matches('.date,.dsep,.acts')) continue;
       if (n.nodeType === 3 && !n.nodeValue.length) { n.remove(); continue; }
       t.appendChild(n);
     }
@@ -507,9 +524,9 @@ export class AppUI {
     r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
   }
   // Chữ trước / sau con trỏ trong 1 ô (bỏ ký tự vô hình)
-  textAround(t) {
-    const sel = getSelection(); if (!sel.rangeCount) return ['', ''];
-    const r = sel.getRangeAt(0), b = document.createRange(), a = document.createRange();
+  textAround(t, rg) {
+    const sel = getSelection(); if (!rg && !sel.rangeCount) return ['', ''];
+    const r = rg || sel.getRangeAt(0), b = document.createRange(), a = document.createRange();
     b.selectNodeContents(t); b.setEnd(r.startContainer, r.startOffset);
     a.selectNodeContents(t); a.setStart(r.endContainer, r.endOffset);
     const clean = s => s.replace(/\u200B/g, '');
@@ -699,8 +716,10 @@ export class AppUI {
       if (!this.editing || !ev.target.classList?.contains('ents')) return;
       const sel = getSelection();
       if (!sel.rangeCount) return ev.preventDefault();
-      const r = sel.getRangeAt(0), a = this.txtOf(r.startContainer), b = this.txtOf(r.endContainer);
       const it = ev.inputType;
+      // Xoá do bàn phím gửi tới (vd bỏ dấu: xoá "tru" rồi gõ "trư"): dùng đúng vùng sắp xoá thay vì vị trí con trỏ
+      const tr = it.startsWith('delete') && ev.getTargetRanges?.()[0];
+      const r = tr && !tr.collapsed ? tr : sel.getRangeAt(0), a = this.txtAt(r.startContainer, r.startOffset), b = this.txtAt(r.endContainer, r.endOffset);
       if (it === 'formatBold' || it === 'historyUndo' || it === 'historyRedo') return;
       if (!a && sel.isCollapsed && it.startsWith('insert')) {
         // con trỏ đứng ngoài ô chữ (vd sát nhãn ngày của ngày trống): đưa vào ô rồi gõ tiếp
@@ -719,8 +738,10 @@ export class AppUI {
         const [before, after] = this.textAround(a);
         if (sel.isCollapsed && /Backward$/.test(it) && !before) { ev.preventDefault(); return; }
         if (sel.isCollapsed && /Forward$/.test(it) && !after) { ev.preventDefault(); return; }
+        // vùng bàn phím sắp xoá chiếm hết chữ của ngày (vd bỏ dấu cho chữ duy nhất "tru" → "trư")
+        const [rb, ra] = r === tr ? this.textAround(a, r) : [before, after];
         // xoá hết chữ trong ô: tự làm trống ô (giữ lại ô, không để trình duyệt xoá luôn ô chữ)
-        if ((!before && !after) || (sel.isCollapsed && (before + after).length <= 1)) {
+        if ((!rb && !ra) || (sel.isCollapsed && r !== tr && (before + after).length <= 1)) {
           ev.preventDefault();
           a.textContent = ZW; this.caretInto(a); this.saveTxt(a);
         }
