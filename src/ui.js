@@ -37,7 +37,7 @@ export class AppUI {
     this.extra = new Set(); // ngày vừa thêm bằng nút + nhưng chưa viết gì
     root.innerHTML = `<div class="app locked ${platform === 'desktop' ? 'desk' : ''} ${platform === 'android' ? 'droid' : ''}" data-mode="flow">
       <header class="top">
-        <div class="brand"><img class="brand-icon" src="icon.svg" alt=""><div class="brand-name"><span><span class="m">Mon</span> <span class="a">Inkdays</span></span><span class="latest" hidden>latest</span></div></div>
+        <div class="brand"><img class="brand-icon" src="icon.svg" alt=""><div class="brand-name"><span><span class="m">M</span> <span class="a">Inkdays</span></span><span class="latest" hidden>latest</span></div></div>
         <div class="year"><button class="ibtn" data-y="-1" title="Năm trước" aria-label="Năm trước">${I.l}</button><b data-yl></b><button class="ibtn" data-y="1" title="Năm sau" aria-label="Năm sau">${I.r}</button></div>
         <span class="topgap"></span>
         <div class="find only-desk">${findHTML(true)}</div>

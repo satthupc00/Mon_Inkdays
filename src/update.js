@@ -25,9 +25,7 @@ export function initUpdates(ui) {
         b.querySelector('button').onclick = () => window.monml.installUpdate();
       } else if (u.state === 'error') { ui.setUpdate(null, 'Không kiểm tra được'); ui.banner(''); }
     });
-    return;
   }
-  if (isAndroid) setTimeout(() => checkAndroid(ui), 2500);
 }
 
 // Bấm nút cập nhật trên header
@@ -70,7 +68,7 @@ async function checkAndroid(ui) {
       const sub = await ApkUpdater.addListener('progress', p => { btn.textContent = `Đang tải ${p.percent}%`; });
       try {
         const res = await ApkUpdater.downloadAndInstall({ url: apk.browser_download_url });
-        if (res.status === 'need-permission') ui.toast('Cho phép "Cài app không rõ nguồn" cho Mon Inkdays rồi bấm Cập nhật lại');
+        if (res.status === 'need-permission') ui.toast('Cho phép "Cài app không rõ nguồn" cho M Inkdays rồi bấm Cập nhật lại');
       } catch (e) { ui.toast('Tải bản cập nhật lỗi: ' + (e.message || e)); }
       sub.remove();
       btn.disabled = false; btn.textContent = 'Cập nhật';

@@ -1,4 +1,4 @@
-# Build Mon Inkdays cho Windows (.exe) và Android (.apk) rồi đăng lên GitHub Releases.
+# Build M Inkdays cho Windows (.exe) và Android (.apk) rồi đăng lên GitHub Releases.
 # Tự chạy khi push code: nếu "version" trong package.json chưa có bản phát hành v<version> thì build + phát hành.
 name: Release
 
@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      notes: ${{ steps.v.outputs.notes }}
       need_win: ${{ steps.v.outputs.need_win }}
       need_apk: ${{ steps.v.outputs.need_apk }}
     steps:
@@ -29,6 +30,7 @@ jobs:
         run: |
           VER=$(node -p "require('./package.json').version")
           echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "notes=$(node -p "const n=require('./release-notes.json');[].concat(n.new,n.improved,n.fixed).join('; ')")" >> "$GITHUB_OUTPUT"
           # Chỉ build phần còn thiếu trong bản phát hành v<version>
           ASSETS=$(gh release view "v$VER" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null || true)
           if echo "$ASSETS" | grep -q '^latest.yml$'; then echo "need_win=false" >> "$GITHUB_OUTPUT"; else echo "need_win=true" >> "$GITHUB_OUTPUT"; fi
@@ -53,11 +55,12 @@ jobs:
         with:
           tag_name: v${{ needs.check.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Mon Inkdays v${{ needs.check.outputs.version }}
+          name: M Inkdays v${{ needs.check.outputs.version }}
           body: |
-            Mon Inkdays v${{ needs.check.outputs.version }}
+            M Inkdays v${{ needs.check.outputs.version }}
             - Windows: tải **MonML-Setup-${{ needs.check.outputs.version }}.exe**
             - Android (Z Fold 7): tải **MonML-${{ needs.check.outputs.version }}.apk**
+            - Thay đổi: ${{ needs.check.outputs.notes }}
             - Lưu ý từ v1.1.2: app Android đã đăng ký chính chủ với Google, đổi khoá ký + mã app mới `com.mondiro.ml`. Lần đầu cần cài bản mới rồi gỡ bản cũ (nhớ đồng bộ dữ liệu trước). Các bản sau cài đè bình thường.
           files: |
             dist/*.exe

@@ -1,0 +1,10 @@
+{
+  "version": "1.3.7",
+  "date": "2027-01-01",
+  "new": [],
+  "improved": [
+    "Đổi tên app thành M Inkdays, dữ liệu và cài đặt cũ giữ nguyên",
+    "App chỉ kiểm tra bản mới khi bạn bấm nút kiểm tra cập nhật, không tự hiện thông báo"
+  ],
+  "fixed": []
+}

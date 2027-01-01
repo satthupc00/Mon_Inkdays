@@ -1,4 +1,4 @@
-// Mon Inkdays — vỏ Electron cho Windows
+// M Inkdays — vỏ Electron cho Windows
 const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -28,7 +28,7 @@ function createWindow() {
   const st = loadState();
   win = new BrowserWindow({
     x: st.x, y: st.y, width: st.width, height: st.height, minWidth: 420, minHeight: 560,
-    title: 'Mon Inkdays', backgroundColor: '#FFF8F0', show: false, autoHideMenuBar: true,
+    title: 'M Inkdays', backgroundColor: '#FFF8F0', show: false, autoHideMenuBar: true,
     // Ẩn thanh tiêu đề Windows: header của app là thanh tiêu đề, 3 nút cửa sổ cùng màu header
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#2E2A2B', symbolColor: '#FFFFFF', height: 58 },
@@ -90,7 +90,4 @@ function setupUpdates() {
   autoUpdater.on('download-progress', p => send({ state: 'downloading', version: autoUpdater.updateInfoAndProvider?.info?.version || '', percent: Math.round(p.percent) }));
   autoUpdater.on('update-downloaded', i => send({ state: 'ready', version: i.version }));
   autoUpdater.on('error', e => { console.error(e); send({ state: 'error' }); });
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
-  setTimeout(check, 4000);
-  setInterval(check, 6 * 60 * 60 * 1000);
 }
